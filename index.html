@@ -1,0 +1,1984 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GeoVision Pro - Sentinel-2 Analytics Platform</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        body {
+            box-sizing: border-box;
+        }
+        .hero-gradient {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .floating-btn {
+            backdrop-filter: blur(10px);
+            background: rgba(255, 255, 255, 0.9);
+            transition: all 0.3s ease;
+        }
+        .floating-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+        }
+        .layer-panel {
+            backdrop-filter: blur(20px);
+            background: rgba(255, 255, 255, 0.95);
+            transform: translateX(100%);
+            transition: transform 0.3s ease;
+            z-index: 1000;
+        }
+        .layer-panel.open {
+            transform: translateX(0);
+        }
+        .analysis-panel {
+            backdrop-filter: blur(20px);
+            background: rgba(255, 255, 255, 0.95);
+            z-index: 1000;
+        }
+        .analysis-panel.open {
+            transform: translateY(0);
+        }
+        .report-modal {
+            backdrop-filter: blur(20px);
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 2000;
+        }
+        .fade-in {
+            animation: fadeIn 0.6s ease-out;
+        }
+        .slide-up {
+            animation: slideUp 0.8s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .pulse-dot {
+            animation: pulseDot 2s infinite;
+        }
+        @keyframes pulseDot {
+            0%, 100% { opacity: 0.4; transform: scale(1); }
+            50% { opacity: 1; transform: scale(1.2); }
+        }
+        .chart-container {
+            position: relative;
+            height: 300px;
+            width: 100%;
+        }
+        #map {
+            height: 100vh;
+            width: 100%;
+            z-index: 1;
+        }
+        .leaflet-control-layers {
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(10px);
+            z-index: 100;
+        }
+        .leaflet-control-custom {
+            z-index: 100;
+        }
+        
+        /* Z-index hierarchy */
+        .leaflet-pane {
+            z-index: 1 !important;
+        }
+        .leaflet-map-pane {
+            z-index: 1 !important;
+        }
+        .leaflet-tile-pane {
+            z-index: 1 !important;
+        }
+        .leaflet-overlay-pane {
+            z-index: 2 !important;
+        }
+        .leaflet-shadow-pane {
+            z-index: 3 !important;
+        }
+        .leaflet-marker-pane {
+            z-index: 4 !important;
+        }
+        .leaflet-tooltip-pane {
+            z-index: 5 !important;
+        }
+        .leaflet-popup-pane {
+            z-index: 6 !important;
+        }
+        .leaflet-control-container {
+            z-index: 100 !important;
+        }
+        
+        .custom-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 6px;
+            border-radius: 3px;
+            background: #e2e8f0;
+            outline: none;
+        }
+        .custom-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #3b82f6;
+            cursor: pointer;
+        }
+        .custom-slider::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #3b82f6;
+            cursor: pointer;
+            border: none;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 h-full">
+    <!-- Landing Page -->
+    <div id="landingPage" class="min-h-full">
+        <!-- Hero Section -->
+        <section class="hero-gradient min-h-screen flex items-center justify-center relative overflow-hidden">
+            <!-- Background Elements -->
+            <div class="absolute inset-0 opacity-10">
+                <div class="pulse-dot absolute top-20 left-20 w-4 h-4 bg-white rounded-full"></div>
+                <div class="pulse-dot absolute top-40 right-32 w-6 h-6 bg-white rounded-full"></div>
+                <div class="pulse-dot absolute bottom-32 left-40 w-3 h-3 bg-white rounded-full"></div>
+                <div class="pulse-dot absolute bottom-20 right-20 w-5 h-5 bg-white rounded-full"></div>
+            </div>
+            
+            <div class="text-center text-white px-6 max-w-4xl mx-auto fade-in">
+                <div class="mb-8">
+                    <div class="w-20 h-20 bg-white bg-opacity-20 rounded-2xl flex items-center justify-center mx-auto mb-6 backdrop-blur-sm">
+                        <span class="text-4xl">🛰️</span>
+                    </div>
+                    <h1 class="text-6xl font-bold mb-6 leading-tight">
+                        GeoVision Pro
+                        <span class="block text-4xl font-light mt-2 opacity-90">Sentinel-2 Analytics Platform</span>
+                    </h1>
+                    <p class="text-xl opacity-90 mb-8 max-w-2xl mx-auto leading-relaxed">
+                        Advanced satellite imagery analysis with Sentinel-2 data from 2019-2025. 
+                        Generate comprehensive reports with NDVI, NDWI analysis and temporal change detection.
+                    </p>
+                </div>
+                
+                <div class="slide-up">
+                    <button onclick="launchDashboard()" class="bg-white text-purple-600 px-8 py-4 rounded-xl font-semibold text-lg hover:bg-gray-100 transform hover:scale-105 transition-all duration-300 shadow-2xl">
+                        🚀 Launch Sentinel-2 Dashboard
+                    </button>
+                    <p class="text-sm opacity-75 mt-4">Access real Leaflet maps and satellite analysis</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Features Section -->
+        <section class="py-20 bg-white">
+            <div class="max-w-6xl mx-auto px-6">
+                <div class="text-center mb-16">
+                    <h2 class="text-4xl font-bold text-gray-900 mb-4">Sentinel-2 Analysis Features</h2>
+                    <p class="text-xl text-gray-600">Comprehensive satellite imagery analysis and reporting</p>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                    <div class="text-center p-8 rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-50 hover:shadow-lg transition-all duration-300">
+                        <div class="w-16 h-16 bg-blue-500 rounded-xl flex items-center justify-center mx-auto mb-6">
+                            <span class="text-2xl text-white">🗺️</span>
+                        </div>
+                        <h3 class="text-xl font-semibold text-gray-900 mb-4">Interactive Leaflet Maps</h3>
+                        <p class="text-gray-600">Real Leaflet basemaps with multiple layer options and satellite imagery overlays</p>
+                    </div>
+                    
+                    <div class="text-center p-8 rounded-2xl bg-gradient-to-br from-green-50 to-emerald-50 hover:shadow-lg transition-all duration-300">
+                        <div class="w-16 h-16 bg-green-500 rounded-xl flex items-center justify-center mx-auto mb-6">
+                            <span class="text-2xl text-white">📊</span>
+                        </div>
+                        <h3 class="text-xl font-semibold text-gray-900 mb-4">Advanced Analytics</h3>
+                        <p class="text-gray-600">NDVI, NDWI analysis with temporal change detection and classification</p>
+                    </div>
+                    
+                    <div class="text-center p-8 rounded-2xl bg-gradient-to-br from-purple-50 to-violet-50 hover:shadow-lg transition-all duration-300">
+                        <div class="w-16 h-16 bg-purple-500 rounded-xl flex items-center justify-center mx-auto mb-6">
+                            <span class="text-2xl text-white">📋</span>
+                        </div>
+                        <h3 class="text-xl font-semibold text-gray-900 mb-4">Custom Reports</h3>
+                        <p class="text-gray-600">Generate detailed reports with charts, graphs, and temporal analysis</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- Dashboard -->
+    <div id="dashboard" class="min-h-full hidden">
+        <!-- Dashboard Header -->
+        <header class="bg-white shadow-sm border-b relative z-50">
+            <div class="px-6 py-4">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-4">
+                        <button onclick="backToLanding()" class="text-gray-500 hover:text-gray-700">
+                            <span class="text-xl">←</span>
+                        </button>
+                        <div class="w-10 h-10 bg-gradient-to-br from-purple-500 to-blue-600 rounded-lg flex items-center justify-center">
+                            <span class="text-white text-xl">🛰️</span>
+                        </div>
+                        <div>
+                            <h1 class="text-2xl font-bold text-gray-900">Sentinel-2 Analytics Dashboard</h1>
+                            <p class="text-sm text-gray-600">Kenya - Nairobi County Analysis</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center space-x-4">
+                        <div class="flex items-center space-x-2">
+                            <div class="w-3 h-3 bg-green-500 rounded-full animate-pulse"></div>
+                            <span class="text-sm text-gray-600">Sentinel-2 Live</span>
+                        </div>
+                        <button onclick="openReportGenerator()" class="bg-purple-600 text-white px-4 py-2 rounded-lg hover:bg-purple-700 font-medium">
+                            📋 Generate Report
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Dashboard Content -->
+        <div class="relative">
+            <!-- Leaflet Map Container -->
+            <div id="map"></div>
+            
+            <!-- Floating Layers Button -->
+            <button onclick="toggleLayersPanel()" class="floating-btn fixed top-24 right-6 p-4 rounded-xl shadow-xl z-50 hover:shadow-2xl">
+                <div class="flex items-center space-x-2">
+                    <span class="text-xl">🗂️</span>
+                    <span class="font-medium text-gray-700">Layers & Filters</span>
+                </div>
+            </button>
+
+            <!-- System Analysis Panel -->
+            <button onclick="toggleAnalysisPanel()" class="floating-btn fixed bottom-6 left-6 p-4 rounded-xl shadow-xl z-50 hover:shadow-2xl">
+                <div class="flex items-center space-x-2">
+                    <span class="text-xl">📊</span>
+                    <span class="font-medium text-gray-700">System Analysis</span>
+                </div>
+            </button>
+
+            <!-- System Analysis Panel (Bottom) -->
+            <div id="analysisPanel" class="analysis-panel fixed bottom-0 left-0 right-0 h-80 bg-white shadow-2xl overflow-y-auto transform translate-y-full transition-transform duration-300 z-40">
+                <div class="p-6">
+                    <div class="flex justify-between items-center mb-6">
+                        <h3 class="text-xl font-bold text-gray-900">🛰️ Real-Time System Analysis & Sentinel-2 Availability</h3>
+                        <button onclick="toggleAnalysisPanel()" class="text-gray-500 hover:text-gray-700 text-2xl">
+                            ×
+                        </button>
+                    </div>
+                    
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <!-- Live Analysis Metrics -->
+                        <div class="space-y-4">
+                            <h4 class="font-semibold text-gray-900 mb-3">📈 Live Analysis Metrics</h4>
+                            
+                            <!-- NDVI Analysis -->
+                            <div class="bg-green-50 p-4 rounded-lg">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="text-sm font-medium text-green-800">NDVI Analysis</span>
+                                    <span class="text-xs text-green-600" id="ndviStatus">Processing...</span>
+                                </div>
+                                <div class="w-full bg-green-200 rounded-full h-2">
+                                    <div class="bg-green-600 h-2 rounded-full transition-all duration-1000" id="ndviProgress" style="width: 0%"></div>
+                                </div>
+                                <div class="text-xs text-green-700 mt-1">
+                                    Avg: <span id="ndviValue">0.00</span> | Pixels: <span id="ndviPixels">0</span>
+                                </div>
+                            </div>
+
+                            <!-- NDWI Analysis -->
+                            <div class="bg-blue-50 p-4 rounded-lg">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="text-sm font-medium text-blue-800">NDWI Analysis</span>
+                                    <span class="text-xs text-blue-600" id="ndwiStatus">Processing...</span>
+                                </div>
+                                <div class="w-full bg-blue-200 rounded-full h-2">
+                                    <div class="bg-blue-600 h-2 rounded-full transition-all duration-1000" id="ndwiProgress" style="width: 0%"></div>
+                                </div>
+                                <div class="text-xs text-blue-700 mt-1">
+                                    Avg: <span id="ndwiValue">0.00</span> | Water Bodies: <span id="waterBodies">0</span>
+                                </div>
+                            </div>
+
+                            <!-- NDBI Analysis -->
+                            <div class="bg-red-50 p-4 rounded-lg">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="text-sm font-medium text-red-800">NDBI Analysis</span>
+                                    <span class="text-xs text-red-600" id="ndbiStatus">Processing...</span>
+                                </div>
+                                <div class="w-full bg-red-200 rounded-full h-2">
+                                    <div class="bg-red-600 h-2 rounded-full transition-all duration-1000" id="ndbiProgress" style="width: 0%"></div>
+                                </div>
+                                <div class="text-xs text-red-700 mt-1">
+                                    Avg: <span id="ndbiValue">0.00</span> | Built-up: <span id="builtUp">0</span>%
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Sentinel-2 Image Availability Grid -->
+                        <div class="space-y-4">
+                            <h4 class="font-semibold text-gray-900 mb-3">🛰️ Sentinel-2 Image Availability Timetable</h4>
+                            <div class="text-xs text-gray-600 mb-2">
+                                Based on current filters: <span id="filterSummary">All dates, Cloud ≤ 20%</span>
+                            </div>
+                            
+                            <!-- Temporal Data Grid -->
+                            <div class="bg-gray-900 border rounded-lg p-4 overflow-x-auto">
+                                <!-- Month Headers -->
+                                <div class="grid grid-cols-12 gap-2 mb-3">
+                                    <div class="text-xs font-bold text-white text-center">N</div>
+                                    <div class="text-xs font-bold text-white text-center">D</div>
+                                    <div class="text-xs font-bold text-white text-center">J</div>
+                                    <div class="text-xs font-bold text-white text-center">F</div>
+                                    <div class="text-xs font-bold text-white text-center">M</div>
+                                    <div class="text-xs font-bold text-white text-center">A</div>
+                                    <div class="text-xs font-bold text-white text-center">M</div>
+                                    <div class="text-xs font-bold text-white text-center">J</div>
+                                    <div class="text-xs font-bold text-white text-center">J</div>
+                                    <div class="text-xs font-bold text-white text-center">A</div>
+                                    <div class="text-xs font-bold text-white text-center">S</div>
+                                    <div class="text-xs font-bold text-white text-center">O</div>
+                                </div>
+                                
+                                <!-- Scene Availability Grid -->
+                                <div id="availabilityGrid" class="grid grid-cols-12 gap-2">
+                                    <!-- Grid will be populated by JavaScript -->
+                                </div>
+                            </div>
+                            
+                            <!-- Legend -->
+                            <div class="flex items-center justify-center space-x-4 text-xs">
+                                <div class="flex items-center space-x-1">
+                                    <div class="w-4 h-4 bg-green-500 border border-gray-300"></div>
+                                    <span>Available</span>
+                                </div>
+                                <div class="flex items-center space-x-1">
+                                    <div class="w-4 h-4 bg-yellow-500 border border-gray-300"></div>
+                                    <span>Partial Cloud</span>
+                                </div>
+                                <div class="flex items-center space-x-1">
+                                    <div class="w-4 h-4 bg-red-500 border border-gray-300"></div>
+                                    <span>High Cloud</span>
+                                </div>
+                                <div class="flex items-center space-x-1">
+                                    <div class="w-4 h-4 bg-gray-300 border border-gray-300"></div>
+                                    <span>No Data</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Processing Statistics -->
+                        <div class="space-y-4">
+                            <h4 class="font-semibold text-gray-900 mb-3">⚡ Processing Statistics</h4>
+                            
+                            <!-- System Performance -->
+                            <div class="bg-purple-50 p-4 rounded-lg">
+                                <div class="text-sm font-medium text-purple-800 mb-2">System Performance</div>
+                                <div class="space-y-2 text-xs text-purple-700">
+                                    <div class="flex justify-between">
+                                        <span>Images Processed:</span>
+                                        <span id="imagesProcessed">0</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span>Processing Speed:</span>
+                                        <span id="processingSpeed">0 img/sec</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span>Memory Usage:</span>
+                                        <span id="memoryUsage">0 MB</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span>Analysis Time:</span>
+                                        <span id="analysisTime">00:00</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Quality Metrics -->
+                            <div class="bg-orange-50 p-4 rounded-lg">
+                                <div class="text-sm font-medium text-orange-800 mb-2">Quality Metrics</div>
+                                <div class="space-y-2 text-xs text-orange-700">
+                                    <div class="flex justify-between">
+                                        <span>Cloud Coverage:</span>
+                                        <span id="avgCloudCover">0%</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span>Data Quality:</span>
+                                        <span id="dataQuality">Excellent</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span>Temporal Coverage:</span>
+                                        <span id="temporalCoverage">100%</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span>Spatial Resolution:</span>
+                                        <span>10m/20m</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Layers Panel (Popup) -->
+            <div id="layersPanel" class="layer-panel fixed top-0 right-0 h-full w-96 shadow-2xl overflow-y-auto">
+                <div class="p-6">
+                    <div class="flex justify-between items-center mb-6">
+                        <h3 class="text-xl font-bold text-gray-900">Sentinel-2 Layers & Filters</h3>
+                        <button onclick="toggleLayersPanel()" class="text-gray-500 hover:text-gray-700 text-2xl">
+                            ×
+                        </button>
+                    </div>
+                    
+                    <!-- Mission & Cloud Parameters -->
+                    <div class="mb-6">
+                        <h4 class="font-semibold text-gray-900 mb-4">🛰️ Mission & Cloud Parameters</h4>
+                        
+                        <!-- Timeframe Filter -->
+                        <div class="mb-4">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Timeframe</label>
+                            <select id="timeframeFilter" class="w-full border border-gray-300 rounded-lg px-3 py-2 bg-gray-800 text-white">
+                                <option value="past12months">PAST 12 MONTHS</option>
+                                <option value="past6months">PAST 6 MONTHS</option>
+                                <option value="past3months">PAST 3 MONTHS</option>
+                                <option value="currentyear">CURRENT YEAR</option>
+                                <option value="custom">CUSTOM RANGE</option>
+                            </select>
+                        </div>
+                        
+                        <!-- Mission Filter -->
+                        <div class="mb-4">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Mission Selection</label>
+                            <select id="missionFilter" class="w-full border border-gray-300 rounded-lg px-3 py-2 bg-gray-800 text-white">
+                                <option value="all">ALL MISSIONS</option>
+                                <option value="sentinel2a">SENTINEL-2A</option>
+                                <option value="sentinel2b">SENTINEL-2B</option>
+                                <option value="landsat8">LANDSAT 8</option>
+                                <option value="landsat9">LANDSAT 9</option>
+                                <option value="combined" selected>MISSION 2A, 2B, L8, L9</option>
+                            </select>
+                        </div>
+                        
+                        <!-- Cloud Cover Filter with Icons -->
+                        <div class="mb-4">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">
+                                Cloud Coverage Filter
+                            </label>
+                            <div class="bg-gray-800 rounded-lg p-3">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="text-white text-sm font-medium">CLOUD <span id="cloudCoverValue">50</span>%</span>
+                                    <div class="flex items-center space-x-2">
+                                        <button id="clearSkyBtn" class="p-2 rounded-lg bg-yellow-500 hover:bg-yellow-600 transition-colors" onclick="setCloudFilter('clear')">
+                                            <span class="text-xl">☀️</span>
+                                        </button>
+                                        <button id="cloudyBtn" class="p-2 rounded-lg bg-gray-600 hover:bg-gray-700 transition-colors" onclick="setCloudFilter('cloudy')">
+                                            <span class="text-xl">☁️</span>
+                                        </button>
+                                    </div>
+                                </div>
+                                <input type="range" id="cloudCover" min="0" max="100" value="50" 
+                                       class="custom-slider w-full" 
+                                       oninput="updateCloudFilter(this.value)">
+                                <div class="flex justify-between text-xs text-gray-400 mt-1">
+                                    <span>0% Clear</span>
+                                    <span>100% Cloudy</span>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Custom Date Range (hidden by default) -->
+                        <div id="customDateRange" class="mb-4 hidden">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Custom Date Range</label>
+                            <div class="grid grid-cols-2 gap-2">
+                                <input type="date" id="startDate" value="2023-01-01" class="border border-gray-300 rounded-lg px-3 py-2 text-sm">
+                                <input type="date" id="endDate" value="2023-12-31" class="border border-gray-300 rounded-lg px-3 py-2 text-sm">
+                            </div>
+                        </div>
+                        
+                        <!-- Subcounty Selection -->
+                        <div class="mb-4">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Subcounty of Interest</label>
+                            <select id="subcounty" class="w-full border border-gray-300 rounded-lg px-3 py-2">
+                                <option value="all">All Subcounties</option>
+                                <option value="westlands">Westlands</option>
+                                <option value="dagoretti-north">Dagoretti North</option>
+                                <option value="dagoretti-south">Dagoretti South</option>
+                                <option value="langata">Lang'ata</option>
+                                <option value="kibra">Kibra</option>
+                                <option value="roysambu">Roysambu</option>
+                                <option value="kasarani">Kasarani</option>
+                                <option value="ruaraka">Ruaraka</option>
+                                <option value="embakasi-south">Embakasi South</option>
+                                <option value="embakasi-north">Embakasi North</option>
+                                <option value="embakasi-central">Embakasi Central</option>
+                                <option value="embakasi-east">Embakasi East</option>
+                                <option value="embakasi-west">Embakasi West</option>
+                                <option value="makadara">Makadara</option>
+                                <option value="kamukunji">Kamukunji</option>
+                                <option value="starehe">Starehe</option>
+                                <option value="mathare">Mathare</option>
+                            </select>
+                        </div>
+                        
+                        <!-- Apply Filters Button -->
+                        <button onclick="applyFilters()" class="w-full bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 font-medium mb-4">
+                            🔍 Apply Filters
+                        </button>
+                    </div>
+                    
+                    <!-- Base Layers -->
+                    <div class="mb-6">
+                        <h4 class="font-semibold text-gray-900 mb-3">Base Layers</h4>
+                        <div class="space-y-3">
+                            <label class="flex items-center justify-between p-3 bg-gray-50 rounded-lg hover:bg-gray-100 cursor-pointer">
+                                <div class="flex items-center">
+                                    <span class="text-lg mr-3">🗺️</span>
+                                    <span class="font-medium">OpenStreetMap</span>
+                                </div>
+                                <input type="radio" name="basemap" value="osm" class="layer-toggle" checked onchange="changeBasemap(this.value)">
+                            </label>
+                            <label class="flex items-center justify-between p-3 bg-gray-50 rounded-lg hover:bg-gray-100 cursor-pointer">
+                                <div class="flex items-center">
+                                    <span class="text-lg mr-3">🛰️</span>
+                                    <span class="font-medium">Satellite</span>
+                                </div>
+                                <input type="radio" name="basemap" value="satellite" class="layer-toggle" onchange="changeBasemap(this.value)">
+                            </label>
+                            <label class="flex items-center justify-between p-3 bg-gray-50 rounded-lg hover:bg-gray-100 cursor-pointer">
+                                <div class="flex items-center">
+                                    <span class="text-lg mr-3">🏔️</span>
+                                    <span class="font-medium">Terrain</span>
+                                </div>
+                                <input type="radio" name="basemap" value="terrain" class="layer-toggle" onchange="changeBasemap(this.value)">
+                            </label>
+                        </div>
+                    </div>
+                    
+                    <!-- Analysis Layers -->
+                    <div class="mb-6">
+                        <h4 class="font-semibold text-gray-900 mb-3">Sentinel-2 Analysis Layers</h4>
+                        <div class="space-y-3">
+                            <label class="flex items-center justify-between p-3 bg-green-50 rounded-lg hover:bg-green-100 cursor-pointer">
+                                <div class="flex items-center">
+                                    <span class="text-lg mr-3">🌿</span>
+                                    <div>
+                                        <div class="font-medium">NDVI (Vegetation Index)</div>
+                                        <div class="text-xs text-gray-600">Normalized Difference Vegetation Index</div>
+                                    </div>
+                                </div>
+                                <input type="checkbox" class="layer-toggle" onchange="toggleAnalysisLayer('ndvi', this.checked)">
+                            </label>
+                            
+                            <label class="flex items-center justify-between p-3 bg-blue-50 rounded-lg hover:bg-blue-100 cursor-pointer">
+                                <div class="flex items-center">
+                                    <span class="text-lg mr-3">💧</span>
+                                    <div>
+                                        <div class="font-medium">NDWI (Water Index)</div>
+                                        <div class="text-xs text-gray-600">Normalized Difference Water Index</div>
+                                    </div>
+                                </div>
+                                <input type="checkbox" class="layer-toggle" onchange="toggleAnalysisLayer('ndwi', this.checked)">
+                            </label>
+                            
+                            <label class="flex items-center justify-between p-3 bg-red-50 rounded-lg hover:bg-red-100 cursor-pointer">
+                                <div class="flex items-center">
+                                    <span class="text-lg mr-3">🏗️</span>
+                                    <div>
+                                        <div class="font-medium">NDBI (Built-up Index)</div>
+                                        <div class="text-xs text-gray-600">Normalized Difference Built-up Index</div>
+                                    </div>
+                                </div>
+                                <input type="checkbox" class="layer-toggle" onchange="toggleAnalysisLayer('ndbi', this.checked)">
+                            </label>
+                            
+                            <label class="flex items-center justify-between p-3 bg-purple-50 rounded-lg hover:bg-purple-100 cursor-pointer">
+                                <div class="flex items-center">
+                                    <span class="text-lg mr-3">🔥</span>
+                                    <div>
+                                        <div class="font-medium">NBR (Burn Ratio)</div>
+                                        <div class="text-xs text-gray-600">Normalized Burn Ratio</div>
+                                    </div>
+                                </div>
+                                <input type="checkbox" class="layer-toggle" onchange="toggleAnalysisLayer('nbr', this.checked)">
+                            </label>
+                            
+                            <label class="flex items-center justify-between p-3 bg-yellow-50 rounded-lg hover:bg-yellow-100 cursor-pointer">
+                                <div class="flex items-center">
+                                    <span class="text-lg mr-3">🌾</span>
+                                    <div>
+                                        <div class="font-medium">EVI (Enhanced Vegetation)</div>
+                                        <div class="text-xs text-gray-600">Enhanced Vegetation Index</div>
+                                    </div>
+                                </div>
+                                <input type="checkbox" class="layer-toggle" onchange="toggleAnalysisLayer('evi', this.checked)">
+                            </label>
+                        </div>
+                    </div>
+                    
+                    <!-- Administrative Layers -->
+                    <div class="mb-6">
+                        <h4 class="font-semibold text-gray-900 mb-3">Administrative Boundaries</h4>
+                        <div class="space-y-3">
+                            <label class="flex items-center justify-between p-3 bg-orange-50 rounded-lg hover:bg-orange-100 cursor-pointer">
+                                <div class="flex items-center">
+                                    <span class="text-lg mr-3">🏛️</span>
+                                    <span class="font-medium">Subcounty Boundaries</span>
+                                </div>
+                                <input type="checkbox" class="layer-toggle" onchange="toggleAdminLayer('subcounties', this.checked)">
+                            </label>
+                            
+                            <label class="flex items-center justify-between p-3 bg-pink-50 rounded-lg hover:bg-pink-100 cursor-pointer">
+                                <div class="flex items-center">
+                                    <span class="text-lg mr-3">🏘️</span>
+                                    <span class="font-medium">Ward Boundaries</span>
+                                </div>
+                                <input type="checkbox" class="layer-toggle" onchange="toggleAdminLayer('wards', this.checked)">
+                            </label>
+                        </div>
+                    </div>
+                    
+                    <!-- Layer Controls -->
+                    <div class="border-t pt-4">
+                        <h4 class="font-semibold text-gray-900 mb-3">Layer Controls</h4>
+                        <div class="space-y-3">
+                            <button onclick="clearAllLayers()" class="w-full bg-gray-100 text-gray-700 py-2 px-4 rounded-lg hover:bg-gray-200 font-medium">
+                                Clear All Layers
+                            </button>
+                            <button onclick="exportCurrentView()" class="w-full bg-green-600 text-white py-2 px-4 rounded-lg hover:bg-green-700 font-medium">
+                                Export Current View
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Report Generator Modal -->
+    <div id="reportModal" class="report-modal fixed inset-0 hidden items-center justify-center">
+        <div class="bg-white rounded-lg w-full max-w-4xl mx-4 max-h-screen overflow-y-auto">
+            <div class="p-6 border-b">
+                <div class="flex justify-between items-center">
+                    <h3 class="text-2xl font-bold text-gray-900">📋 Sentinel-2 Analysis Report Generator</h3>
+                    <button onclick="closeReportGenerator()" class="text-gray-500 hover:text-gray-700 text-2xl">
+                        ×
+                    </button>
+                </div>
+            </div>
+            
+            <div class="p-6">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                    <!-- Report Parameters -->
+                    <div>
+                        <h4 class="font-semibold text-gray-900 mb-4">Report Parameters</h4>
+                        
+                        <!-- Analysis Type -->
+                        <div class="mb-4">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Analysis Indices</label>
+                            <div class="space-y-2">
+                                <label class="flex items-center">
+                                    <input type="checkbox" id="reportNDVI" checked class="rounded text-green-600 mr-2">
+                                    <span class="text-sm">NDVI (Vegetation Health)</span>
+                                </label>
+                                <label class="flex items-center">
+                                    <input type="checkbox" id="reportNDWI" checked class="rounded text-blue-600 mr-2">
+                                    <span class="text-sm">NDWI (Water Bodies)</span>
+                                </label>
+                                <label class="flex items-center">
+                                    <input type="checkbox" id="reportNDBI" class="rounded text-red-600 mr-2">
+                                    <span class="text-sm">NDBI (Built-up Areas)</span>
+                                </label>
+                                <label class="flex items-center">
+                                    <input type="checkbox" id="reportEVI" class="rounded text-yellow-600 mr-2">
+                                    <span class="text-sm">EVI (Enhanced Vegetation)</span>
+                                </label>
+                            </div>
+                        </div>
+                        
+                        <!-- Subcounty Selection -->
+                        <div class="mb-4">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Subcounty Focus</label>
+                            <select id="reportSubcounty" class="w-full border border-gray-300 rounded-lg px-3 py-2">
+                                <option value="westlands">Westlands</option>
+                                <option value="langata">Lang'ata</option>
+                                <option value="kasarani">Kasarani</option>
+                                <option value="embakasi-south">Embakasi South</option>
+                                <option value="starehe">Starehe</option>
+                            </select>
+                        </div>
+                        
+                        <!-- Date Range -->
+                        <div class="mb-4">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Analysis Period</label>
+                            <div class="grid grid-cols-2 gap-2">
+                                <input type="date" id="reportStartDate" value="2023-01-01" class="border border-gray-300 rounded-lg px-3 py-2 text-sm">
+                                <input type="date" id="reportEndDate" value="2023-12-31" class="border border-gray-300 rounded-lg px-3 py-2 text-sm">
+                            </div>
+                        </div>
+                        
+                        <!-- Cloud Cover Threshold -->
+                        <div class="mb-4">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">
+                                Max Cloud Cover: <span id="reportCloudValue">15</span>%
+                            </label>
+                            <input type="range" id="reportCloudCover" min="0" max="50" value="15" 
+                                   class="custom-slider w-full" 
+                                   oninput="document.getElementById('reportCloudValue').textContent = this.value">
+                        </div>
+                        
+                        <!-- Classification Classes -->
+                        <div class="mb-4">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Change Detection Classes</label>
+                            <div class="text-sm text-gray-600 space-y-1">
+                                <div class="flex items-center"><div class="w-4 h-4 bg-red-500 rounded mr-2"></div>Significant Decrease (&lt; -0.2)</div>
+                                <div class="flex items-center"><div class="w-4 h-4 bg-orange-400 rounded mr-2"></div>Moderate Decrease (-0.2 to -0.1)</div>
+                                <div class="flex items-center"><div class="w-4 h-4 bg-gray-400 rounded mr-2"></div>No Change (-0.1 to 0.1)</div>
+                                <div class="flex items-center"><div class="w-4 h-4 bg-yellow-400 rounded mr-2"></div>Moderate Increase (0.1 to 0.2)</div>
+                                <div class="flex items-center"><div class="w-4 h-4 bg-green-500 rounded mr-2"></div>Significant Increase (&gt; 0.2)</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Preview Charts -->
+                    <div>
+                        <h4 class="font-semibold text-gray-900 mb-4">Report Preview</h4>
+                        <div class="space-y-4">
+                            <div class="bg-gray-50 p-4 rounded-lg">
+                                <h5 class="font-medium text-gray-800 mb-2">Monthly NDVI Trend</h5>
+                                <div class="chart-container h-32">
+                                    <canvas id="previewChart1"></canvas>
+                                </div>
+                            </div>
+                            
+                            <div class="bg-gray-50 p-4 rounded-lg">
+                                <h5 class="font-medium text-gray-800 mb-2">Change Classification</h5>
+                                <div class="chart-container h-32">
+                                    <canvas id="previewChart2"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Generate Report Button -->
+                <div class="flex justify-end space-x-3">
+                    <button onclick="closeReportGenerator()" class="px-6 py-2 text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50">
+                        Cancel
+                    </button>
+                    <button onclick="generateReport()" class="px-6 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 font-medium">
+                        📊 Generate Report
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Generated Report Modal -->
+    <div id="generatedReportModal" class="report-modal fixed inset-0 hidden items-center justify-center">
+        <div class="bg-white rounded-lg w-full max-w-6xl mx-4 max-h-screen overflow-y-auto">
+            <div class="p-6 border-b">
+                <div class="flex justify-between items-center">
+                    <h3 class="text-2xl font-bold text-gray-900">📊 Sentinel-2 Analysis Report</h3>
+                    <div class="flex space-x-2">
+                        <button onclick="exportReport()" class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 text-sm">
+                            📥 Export PDF
+                        </button>
+                        <button onclick="closeGeneratedReport()" class="text-gray-500 hover:text-gray-700 text-2xl">
+                            ×
+                        </button>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="p-6" id="reportContent">
+                <!-- Report content will be dynamically generated -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global variables
+        let map;
+        let layersPanelOpen = false;
+        let analysisPanelOpen = false;
+        let activeLayers = new Set();
+        let analysisLayers = {};
+        let adminLayers = {};
+        let currentBasemap = 'osm';
+        let basemaps = {};
+        let analysisInterval;
+        let processingStats = {
+            imagesProcessed: 0,
+            startTime: null,
+            memoryUsage: 0
+        };
+
+        // Initialize Leaflet Map
+        function initializeMap() {
+            // Initialize map centered on Nairobi
+            map = L.map('map').setView([-1.2921, 36.8219], 11);
+
+            // Define basemaps
+            basemaps = {
+                osm: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '© OpenStreetMap contributors'
+                }),
+                satellite: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                    attribution: '© Esri'
+                }),
+                terrain: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+                    attribution: '© OpenTopoMap contributors'
+                })
+            };
+
+            // Add default basemap
+            basemaps.osm.addTo(map);
+
+            // Add scale control
+            L.control.scale().addTo(map);
+
+            // Add coordinates display
+            const coordsControl = L.control({position: 'topright'});
+            coordsControl.onAdd = function(map) {
+                const div = L.DomUtil.create('div', 'leaflet-control-custom');
+                div.innerHTML = `
+                    <div class="floating-btn p-3 rounded-lg shadow-lg">
+                        <div class="text-sm text-gray-700">
+                            <div class="font-medium">Coordinates</div>
+                            <div id="currentLat">Lat: -1.2921°</div>
+                            <div id="currentLng">Lng: 36.8219°</div>
+                            <div class="mt-2 text-xs text-gray-500">
+                                Zoom: <span id="currentZoom">11</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                return div;
+            };
+            coordsControl.addTo(map);
+
+            // Update coordinates on mouse move
+            map.on('mousemove', function(e) {
+                document.getElementById('currentLat').textContent = `Lat: ${e.latlng.lat.toFixed(4)}°`;
+                document.getElementById('currentLng').textContent = `Lng: ${e.latlng.lng.toFixed(4)}°`;
+            });
+
+            // Update zoom level
+            map.on('zoomend', function() {
+                document.getElementById('currentZoom').textContent = map.getZoom();
+            });
+
+            // Initialize analysis layers (simulated Sentinel-2 data)
+            initializeAnalysisLayers();
+            initializeAdminLayers();
+        }
+
+        // Initialize analysis layers
+        function initializeAnalysisLayers() {
+            // NDVI Layer (simulated)
+            analysisLayers.ndvi = L.layerGroup();
+            
+            // Add some sample NDVI polygons
+            const ndviPolygons = [
+                {coords: [[-1.25, 36.75], [-1.25, 36.85], [-1.30, 36.85], [-1.30, 36.75]], value: 0.8, color: '#22c55e'},
+                {coords: [[-1.28, 36.82], [-1.28, 36.88], [-1.32, 36.88], [-1.32, 36.82]], value: 0.6, color: '#65a30d'},
+                {coords: [[-1.26, 36.88], [-1.26, 36.92], [-1.29, 36.92], [-1.29, 36.88]], value: 0.4, color: '#a3a3a3'}
+            ];
+
+            ndviPolygons.forEach(poly => {
+                L.polygon(poly.coords, {
+                    color: poly.color,
+                    fillColor: poly.color,
+                    fillOpacity: 0.6,
+                    weight: 2
+                }).bindPopup(`NDVI Value: ${poly.value}`).addTo(analysisLayers.ndvi);
+            });
+
+            // NDWI Layer (simulated)
+            analysisLayers.ndwi = L.layerGroup();
+            const ndwiPolygons = [
+                {coords: [[-1.24, 36.80], [-1.24, 36.84], [-1.27, 36.84], [-1.27, 36.80]], value: 0.7, color: '#3b82f6'},
+                {coords: [[-1.31, 36.85], [-1.31, 36.89], [-1.34, 36.89], [-1.34, 36.85]], value: 0.5, color: '#60a5fa'}
+            ];
+
+            ndwiPolygons.forEach(poly => {
+                L.polygon(poly.coords, {
+                    color: poly.color,
+                    fillColor: poly.color,
+                    fillOpacity: 0.6,
+                    weight: 2
+                }).bindPopup(`NDWI Value: ${poly.value}`).addTo(analysisLayers.ndwi);
+            });
+
+            // NDBI Layer (simulated)
+            analysisLayers.ndbi = L.layerGroup();
+            const ndbiPolygons = [
+                {coords: [[-1.29, 36.81], [-1.29, 36.84], [-1.31, 36.84], [-1.31, 36.81]], value: 0.6, color: '#ef4444'},
+                {coords: [[-1.27, 36.83], [-1.27, 36.86], [-1.29, 36.86], [-1.29, 36.83]], value: 0.4, color: '#f87171'}
+            ];
+
+            ndbiPolygons.forEach(poly => {
+                L.polygon(poly.coords, {
+                    color: poly.color,
+                    fillColor: poly.color,
+                    fillOpacity: 0.6,
+                    weight: 2
+                }).bindPopup(`NDBI Value: ${poly.value}`).addTo(analysisLayers.ndbi);
+            });
+
+            // NBR and EVI layers (similar structure)
+            analysisLayers.nbr = L.layerGroup();
+            analysisLayers.evi = L.layerGroup();
+        }
+
+        // Initialize administrative layers
+        function initializeAdminLayers() {
+            // Subcounty boundaries (simulated)
+            adminLayers.subcounties = L.layerGroup();
+            
+            const subcounties = [
+                {name: 'Westlands', coords: [[-1.25, 36.78], [-1.25, 36.85], [-1.30, 36.85], [-1.30, 36.78]]},
+                {name: 'Langata', coords: [[-1.32, 36.72], [-1.32, 36.78], [-1.37, 36.78], [-1.37, 36.72]]},
+                {name: 'Kasarani', coords: [[-1.20, 36.85], [-1.20, 36.92], [-1.25, 36.92], [-1.25, 36.85]]}
+            ];
+
+            subcounties.forEach(sub => {
+                L.polygon(sub.coords, {
+                    color: '#f59e0b',
+                    fillColor: 'transparent',
+                    weight: 3,
+                    dashArray: '5, 5'
+                }).bindPopup(`<strong>${sub.name} Subcounty</strong>`).addTo(adminLayers.subcounties);
+            });
+
+            // Ward boundaries (simulated)
+            adminLayers.wards = L.layerGroup();
+        }
+
+        // Navigation functions
+        function launchDashboard() {
+            document.getElementById('landingPage').classList.add('hidden');
+            document.getElementById('dashboard').classList.remove('hidden');
+            
+            // Initialize map after dashboard is shown
+            setTimeout(() => {
+                initializeMap();
+                showNotification('Sentinel-2 Dashboard loaded with Leaflet map!', 'success');
+            }, 100);
+        }
+
+        function backToLanding() {
+            document.getElementById('dashboard').classList.add('hidden');
+            document.getElementById('landingPage').classList.remove('hidden');
+            
+            // Clean up map
+            if (map) {
+                map.remove();
+                map = null;
+            }
+        }
+
+        // Panel functions
+        function toggleLayersPanel() {
+            const panel = document.getElementById('layersPanel');
+            layersPanelOpen = !layersPanelOpen;
+            
+            if (layersPanelOpen) {
+                panel.classList.add('open');
+            } else {
+                panel.classList.remove('open');
+            }
+        }
+
+        function toggleAnalysisPanel() {
+            const panel = document.getElementById('analysisPanel');
+            analysisPanelOpen = !analysisPanelOpen;
+            
+            if (analysisPanelOpen) {
+                panel.classList.add('open');
+                initializeSystemAnalysis();
+            } else {
+                panel.classList.remove('open');
+                stopSystemAnalysis();
+            }
+        }
+
+        // Basemap functions
+        function changeBasemap(basemapType) {
+            if (map && basemaps[currentBasemap]) {
+                map.removeLayer(basemaps[currentBasemap]);
+            }
+            
+            if (basemaps[basemapType]) {
+                basemaps[basemapType].addTo(map);
+                currentBasemap = basemapType;
+                showNotification(`Switched to ${basemapType} basemap`, 'info');
+            }
+        }
+
+        // Layer functions
+        function toggleAnalysisLayer(layerId, isEnabled) {
+            if (!map || !analysisLayers[layerId]) return;
+            
+            if (isEnabled) {
+                map.addLayer(analysisLayers[layerId]);
+                activeLayers.add(layerId);
+                showNotification(`${getLayerName(layerId)} layer enabled`, 'success');
+            } else {
+                map.removeLayer(analysisLayers[layerId]);
+                activeLayers.delete(layerId);
+                showNotification(`${getLayerName(layerId)} layer disabled`, 'info');
+            }
+        }
+
+        function toggleAdminLayer(layerId, isEnabled) {
+            if (!map || !adminLayers[layerId]) return;
+            
+            if (isEnabled) {
+                map.addLayer(adminLayers[layerId]);
+                activeLayers.add(layerId);
+                showNotification(`${getLayerName(layerId)} enabled`, 'success');
+            } else {
+                map.removeLayer(adminLayers[layerId]);
+                activeLayers.delete(layerId);
+                showNotification(`${getLayerName(layerId)} disabled`, 'info');
+            }
+        }
+
+        function getLayerName(layerId) {
+            const names = {
+                'ndvi': 'NDVI',
+                'ndwi': 'NDWI',
+                'ndbi': 'NDBI',
+                'nbr': 'NBR',
+                'evi': 'EVI',
+                'subcounties': 'Subcounty Boundaries',
+                'wards': 'Ward Boundaries'
+            };
+            return names[layerId] || layerId;
+        }
+
+        function clearAllLayers() {
+            activeLayers.forEach(layerId => {
+                if (analysisLayers[layerId]) {
+                    map.removeLayer(analysisLayers[layerId]);
+                }
+                if (adminLayers[layerId]) {
+                    map.removeLayer(adminLayers[layerId]);
+                }
+                
+                const checkbox = document.querySelector(`input[onchange*="${layerId}"]`);
+                if (checkbox) checkbox.checked = false;
+            });
+            
+            activeLayers.clear();
+            showNotification('All layers cleared', 'info');
+        }
+
+        // System Analysis Functions
+        function initializeSystemAnalysis() {
+            processingStats.startTime = new Date();
+            generateAvailabilityGrid();
+            startLiveAnalysis();
+            updateFilterSummary();
+            showNotification('System analysis started!', 'success');
+        }
+
+        function stopSystemAnalysis() {
+            if (analysisInterval) {
+                clearInterval(analysisInterval);
+                analysisInterval = null;
+            }
+        }
+
+        function startLiveAnalysis() {
+            // Simulate real-time analysis
+            analysisInterval = setInterval(() => {
+                updateNDVIAnalysis();
+                updateNDWIAnalysis();
+                updateNDBIAnalysis();
+                updateProcessingStats();
+            }, 2000);
+        }
+
+        function updateNDVIAnalysis() {
+            const progress = Math.min(100, Math.random() * 100);
+            const value = (0.3 + Math.random() * 0.4).toFixed(3);
+            const pixels = Math.floor(10000 + Math.random() * 50000);
+            
+            document.getElementById('ndviProgress').style.width = progress + '%';
+            document.getElementById('ndviValue').textContent = value;
+            document.getElementById('ndviPixels').textContent = pixels.toLocaleString();
+            document.getElementById('ndviStatus').textContent = progress === 100 ? 'Complete' : 'Processing...';
+        }
+
+        function updateNDWIAnalysis() {
+            const progress = Math.min(100, Math.random() * 100);
+            const value = (0.2 + Math.random() * 0.3).toFixed(3);
+            const waterBodies = Math.floor(5 + Math.random() * 15);
+            
+            document.getElementById('ndwiProgress').style.width = progress + '%';
+            document.getElementById('ndwiValue').textContent = value;
+            document.getElementById('waterBodies').textContent = waterBodies;
+            document.getElementById('ndwiStatus').textContent = progress === 100 ? 'Complete' : 'Processing...';
+        }
+
+        function updateNDBIAnalysis() {
+            const progress = Math.min(100, Math.random() * 100);
+            const value = (0.1 + Math.random() * 0.2).toFixed(3);
+            const builtUp = (15 + Math.random() * 25).toFixed(1);
+            
+            document.getElementById('ndbiProgress').style.width = progress + '%';
+            document.getElementById('ndbiValue').textContent = value;
+            document.getElementById('builtUp').textContent = builtUp;
+            document.getElementById('ndbiStatus').textContent = progress === 100 ? 'Complete' : 'Processing...';
+        }
+
+        function updateProcessingStats() {
+            processingStats.imagesProcessed += Math.floor(Math.random() * 3);
+            processingStats.memoryUsage = 150 + Math.random() * 200;
+            
+            const elapsed = new Date() - processingStats.startTime;
+            const minutes = Math.floor(elapsed / 60000);
+            const seconds = Math.floor((elapsed % 60000) / 1000);
+            
+            document.getElementById('imagesProcessed').textContent = processingStats.imagesProcessed;
+            document.getElementById('processingSpeed').textContent = (processingStats.imagesProcessed / (elapsed / 1000)).toFixed(1) + ' img/sec';
+            document.getElementById('memoryUsage').textContent = processingStats.memoryUsage.toFixed(0) + ' MB';
+            document.getElementById('analysisTime').textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+            
+            // Update quality metrics
+            document.getElementById('avgCloudCover').textContent = (5 + Math.random() * 15).toFixed(1) + '%';
+            document.getElementById('temporalCoverage').textContent = (85 + Math.random() * 15).toFixed(0) + '%';
+        }
+
+        function generateAvailabilityGrid() {
+            const grid = document.getElementById('availabilityGrid');
+            grid.innerHTML = '';
+            
+            // Get current filter values
+            const cloudCover = parseInt(document.getElementById('cloudCover').value);
+            const mission = document.getElementById('missionFilter').value;
+            const timeframe = document.getElementById('timeframeFilter').value;
+            
+            // Month abbreviations (Nov to Oct for 12-month span)
+            const months = ['N', 'D', 'J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O'];
+            const monthNames = ['Nov', 'Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct'];
+            const monthNumbers = [11, 12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+            
+            // Calculate year for each month (Nov-Dec are previous year)
+            const currentYear = new Date().getFullYear();
+            
+            // Generate scene grid for each month
+            for (let month = 0; month < 12; month++) {
+                const monthColumn = document.createElement('div');
+                monthColumn.className = 'space-y-1';
+                
+                // Determine year and month for date calculations
+                const year = monthNumbers[month] >= 11 ? currentYear - 1 : currentYear;
+                const monthNum = monthNumbers[month];
+                const daysInMonth = new Date(year, monthNum, 0).getDate();
+                
+                // Generate scenes based on Sentinel-2 revisit cycle (5-day intervals)
+                const sentinelDates = [];
+                for (let day = 1; day <= daysInMonth; day += 5) {
+                    if (day <= daysInMonth) {
+                        sentinelDates.push(day);
+                    }
+                }
+                
+                // Add some additional dates for Landsat (16-day cycle, offset)
+                for (let day = 3; day <= daysInMonth; day += 16) {
+                    if (day <= daysInMonth && !sentinelDates.includes(day)) {
+                        sentinelDates.push(day);
+                    }
+                }
+                
+                // Sort dates and limit to reasonable number for display
+                sentinelDates.sort((a, b) => a - b);
+                const maxScenes = Math.min(sentinelDates.length, 8); // Limit to 8 scenes per month for clean display
+                
+                for (let i = 0; i < maxScenes; i++) {
+                    const day = sentinelDates[i];
+                    const sceneSquare = document.createElement('div');
+                    sceneSquare.className = 'w-4 h-4 border border-gray-600 cursor-pointer hover:border-gray-400 transition-colors text-xs flex items-center justify-center relative group';
+                    
+                    // Create date object for this scene
+                    const sceneDate = new Date(year, monthNum - 1, day);
+                    const dateStr = `${year}-${monthNum.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}`;
+                    
+                    // Simulate scene availability based on realistic patterns
+                    const sceneAvailability = calculateSceneAvailability(month, i, cloudCover, mission, sceneDate);
+                    
+                    if (sceneAvailability.available) {
+                        // Available scene - filled square with date
+                        sceneSquare.className += ' bg-blue-400 hover:bg-blue-300 text-white font-bold';
+                        sceneSquare.textContent = day.toString();
+                        sceneSquare.title = `${monthNames[month]} ${day}, ${year}: Available (${sceneAvailability.mission}, Cloud: ${sceneAvailability.cloudCover}%)`;
+                    } else if (sceneAvailability.partialCloud) {
+                        // Partial cloud coverage - yellow square
+                        sceneSquare.className += ' bg-yellow-400 hover:bg-yellow-300 text-black font-bold';
+                        sceneSquare.textContent = day.toString();
+                        sceneSquare.title = `${monthNames[month]} ${day}, ${year}: Partial Coverage (Cloud: ${sceneAvailability.cloudCover}%)`;
+                    } else if (sceneAvailability.highCloud) {
+                        // High cloud coverage - red square
+                        sceneSquare.className += ' bg-red-400 hover:bg-red-300 text-white font-bold';
+                        sceneSquare.textContent = day.toString();
+                        sceneSquare.title = `${monthNames[month]} ${day}, ${year}: High Cloud Cover (${sceneAvailability.cloudCover}%)`;
+                    } else {
+                        // No scene - empty square with date
+                        sceneSquare.className += ' bg-gray-600 hover:bg-gray-500 text-gray-300 font-bold';
+                        sceneSquare.textContent = day.toString();
+                        sceneSquare.title = `${monthNames[month]} ${day}, ${year}: ${sceneAvailability.reason}`;
+                    }
+                    
+                    // Add click handler for scene details
+                    sceneSquare.addEventListener('click', function() {
+                        showSceneDetails(monthNames[month], day, sceneAvailability, year);
+                    });
+                    
+                    monthColumn.appendChild(sceneSquare);
+                }
+                
+                // Fill remaining slots with empty spaces if needed for alignment
+                while (monthColumn.children.length < 8) {
+                    const emptySquare = document.createElement('div');
+                    emptySquare.className = 'w-4 h-4 border border-transparent';
+                    monthColumn.appendChild(emptySquare);
+                }
+                
+                grid.appendChild(monthColumn);
+            }
+        }
+
+        function calculateSceneAvailability(monthIndex, sceneIndex, maxCloudCover, mission, sceneDate) {
+            // Simulate realistic seasonal patterns
+            const seasonalFactors = {
+                // Nov, Dec, Jan, Feb (dry season - less cloud, fewer scenes)
+                0: 0.2, 1: 0.15, 2: 0.25, 3: 0.3,
+                // Mar, Apr, May (long rains - more cloud, moderate scenes)  
+                4: 0.4, 5: 0.5, 6: 0.35,
+                // Jun, Jul, Aug (cool dry - good conditions)
+                7: 0.6, 8: 0.65, 9: 0.7,
+                // Sep, Oct (short rains - variable)
+                10: 0.45, 11: 0.35
+            };
+            
+            const baseProbability = seasonalFactors[monthIndex];
+            const random = Math.random();
+            
+            // Mission-specific availability
+            const missionMultiplier = {
+                'all': 1.0,
+                'sentinel2a': 0.8,
+                'sentinel2b': 0.8, 
+                'landsat8': 0.6,
+                'landsat9': 0.6,
+                'combined': 0.9
+            };
+            
+            const adjustedProbability = baseProbability * (missionMultiplier[mission] || 1.0);
+            
+            if (random > adjustedProbability) {
+                return {
+                    available: false,
+                    partialCloud: false,
+                    highCloud: false,
+                    reason: random > 0.8 ? 'No overpass' : 'Technical issue'
+                };
+            }
+            
+            // Generate cloud cover for available scenes
+            const sceneCloudCover = Math.floor(Math.random() * 100);
+            
+            // Determine mission for scene
+            const missions = ['Sentinel-2A', 'Sentinel-2B', 'Landsat-8', 'Landsat-9'];
+            const selectedMission = mission === 'combined' ? 
+                missions[Math.floor(Math.random() * missions.length)] : 
+                mission.toUpperCase().replace(/([A-Z])(\d)/, '$1-$2');
+            
+            // Classify based on cloud cover
+            if (sceneCloudCover <= maxCloudCover) {
+                return {
+                    available: true,
+                    partialCloud: false,
+                    highCloud: false,
+                    mission: selectedMission,
+                    cloudCover: sceneCloudCover
+                };
+            } else if (sceneCloudCover <= maxCloudCover + 30) {
+                return {
+                    available: false,
+                    partialCloud: true,
+                    highCloud: false,
+                    mission: selectedMission,
+                    cloudCover: sceneCloudCover
+                };
+            } else {
+                return {
+                    available: false,
+                    partialCloud: false,
+                    highCloud: true,
+                    mission: selectedMission,
+                    cloudCover: sceneCloudCover
+                };
+            }
+        }
+
+        // Cloud filter functions
+        function updateCloudFilter(value) {
+            document.getElementById('cloudCoverValue').textContent = value;
+            updateCloudButtons(value);
+            if (analysisPanelOpen) {
+                generateAvailabilityGrid();
+                updateFilterSummary();
+            }
+        }
+
+        function setCloudFilter(type) {
+            const cloudSlider = document.getElementById('cloudCover');
+            if (type === 'clear') {
+                cloudSlider.value = 10;
+                updateCloudFilter(10);
+            } else if (type === 'cloudy') {
+                cloudSlider.value = 80;
+                updateCloudFilter(80);
+            }
+        }
+
+        function updateCloudButtons(cloudValue) {
+            const clearBtn = document.getElementById('clearSkyBtn');
+            const cloudyBtn = document.getElementById('cloudyBtn');
+            
+            // Reset button states
+            clearBtn.className = 'p-2 rounded-lg transition-colors';
+            cloudyBtn.className = 'p-2 rounded-lg transition-colors';
+            
+            if (cloudValue <= 20) {
+                clearBtn.className += ' bg-yellow-500 hover:bg-yellow-600';
+                cloudyBtn.className += ' bg-gray-600 hover:bg-gray-700';
+            } else if (cloudValue >= 70) {
+                clearBtn.className += ' bg-gray-600 hover:bg-gray-700';
+                cloudyBtn.className += ' bg-blue-500 hover:bg-blue-600';
+            } else {
+                clearBtn.className += ' bg-gray-600 hover:bg-gray-700';
+                cloudyBtn.className += ' bg-gray-600 hover:bg-gray-700';
+            }
+        }
+
+        // Timeframe filter function
+        function handleTimeframeChange() {
+            const timeframe = document.getElementById('timeframeFilter').value;
+            const customRange = document.getElementById('customDateRange');
+            
+            if (timeframe === 'custom') {
+                customRange.classList.remove('hidden');
+            } else {
+                customRange.classList.add('hidden');
+            }
+            
+            if (analysisPanelOpen) {
+                generateAvailabilityGrid();
+                updateFilterSummary();
+            }
+        }
+
+        // Scene details popup
+        function showSceneDetails(month, day, availability, year) {
+            const popup = document.createElement('div');
+            popup.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50';
+            
+            let statusIcon = '❌';
+            let statusText = availability.reason;
+            let statusColor = 'text-red-400';
+            
+            if (availability.available) {
+                statusIcon = '✅';
+                statusText = 'Available';
+                statusColor = 'text-green-400';
+            } else if (availability.partialCloud) {
+                statusIcon = '⚠️';
+                statusText = 'Partial Coverage';
+                statusColor = 'text-yellow-400';
+            } else if (availability.highCloud) {
+                statusIcon = '☁️';
+                statusText = 'High Cloud Cover';
+                statusColor = 'text-red-400';
+            }
+            
+            popup.innerHTML = `
+                <div class="bg-gray-900 text-white rounded-lg p-6 max-w-md mx-4 shadow-2xl border border-gray-700">
+                    <div class="flex justify-between items-center mb-4">
+                        <h4 class="text-lg font-semibold">🛰️ Scene Details</h4>
+                        <button onclick="this.closest('.fixed').remove()" class="text-gray-400 hover:text-white text-xl">×</button>
+                    </div>
+                    <div class="space-y-3 text-sm">
+                        <div class="flex justify-between">
+                            <span class="text-gray-400">Date:</span>
+                            <span class="font-mono">${month} ${day}, ${year}</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-400">Status:</span>
+                            <span class="${statusColor}">${statusIcon} ${statusText}</span>
+                        </div>
+                        ${(availability.available || availability.partialCloud || availability.highCloud) ? `
+                        <div class="flex justify-between">
+                            <span class="text-gray-400">Mission:</span>
+                            <span>${availability.mission}</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-400">Cloud Cover:</span>
+                            <span class="${availability.cloudCover <= 20 ? 'text-green-400' : availability.cloudCover <= 50 ? 'text-yellow-400' : 'text-red-400'}">${availability.cloudCover}%</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-400">Resolution:</span>
+                            <span>10m/20m/60m</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-400">Bands:</span>
+                            <span>13 Spectral</span>
+                        </div>
+                        ` : ''}
+                        <div class="flex justify-between">
+                            <span class="text-gray-400">Coordinates:</span>
+                            <span class="font-mono text-xs">-1.29°, 36.82°</span>
+                        </div>
+                    </div>
+                    <div class="mt-4 pt-4 border-t border-gray-700">
+                        <button onclick="this.closest('.fixed').remove()" class="w-full bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700">
+                            Close Details
+                        </button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(popup);
+            
+            // Close on background click
+            popup.addEventListener('click', function(e) {
+                if (e.target === popup) {
+                    popup.remove();
+                }
+            });
+        }
+
+        function updateFilterSummary() {
+            const timeframe = document.getElementById('timeframeFilter').value;
+            const mission = document.getElementById('missionFilter').value;
+            const cloudCover = document.getElementById('cloudCover').value;
+            const subcounty = document.getElementById('subcounty').value;
+            
+            let timeframeName = timeframe.replace(/([a-z])([A-Z])/g, '$1 $2').toUpperCase();
+            if (timeframe === 'past12months') timeframeName = 'PAST 12 MONTHS';
+            
+            let missionName = mission.toUpperCase();
+            if (mission === 'combined') missionName = 'MULTI-MISSION';
+            
+            const summary = `${timeframeName}, ${missionName}, Cloud ≤ ${cloudCover}%, ${subcounty}`;
+            document.getElementById('filterSummary').textContent = summary;
+        }
+
+        // Image details popup
+        function showImageDetails(week, month, details) {
+            const popup = document.createElement('div');
+            popup.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50';
+            popup.innerHTML = `
+                <div class="bg-white rounded-lg p-6 max-w-md mx-4 shadow-2xl">
+                    <div class="flex justify-between items-center mb-4">
+                        <h4 class="text-lg font-semibold text-gray-900">🛰️ Sentinel-2 Image Details</h4>
+                        <button onclick="this.closest('.fixed').remove()" class="text-gray-500 hover:text-gray-700 text-xl">×</button>
+                    </div>
+                    <div class="space-y-3 text-sm">
+                        <div class="flex justify-between">
+                            <span class="font-medium">Period:</span>
+                            <span>${month} 2023, Week ${week}</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="font-medium">Status:</span>
+                            <span>${details.includes('Available') ? '✅ Available' : 
+                                   details.includes('Partial') ? '⚠️ Partial Coverage' : 
+                                   details.includes('High') ? '❌ High Cloud Cover' : '⭕ No Data'}</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="font-medium">Cloud Cover:</span>
+                            <span>${details.match(/Cloud: (\d+)%/) ? details.match(/Cloud: (\d+)%/)[0] : 'N/A'}</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="font-medium">Resolution:</span>
+                            <span>10m/20m/60m</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="font-medium">Bands Available:</span>
+                            <span>13 Spectral Bands</span>
+                        </div>
+                    </div>
+                    <div class="mt-4 pt-4 border-t">
+                        <button onclick="this.closest('.fixed').remove()" class="w-full bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700">
+                            Close Details
+                        </button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(popup);
+            
+            // Close on background click
+            popup.addEventListener('click', function(e) {
+                if (e.target === popup) {
+                    popup.remove();
+                }
+            });
+        }
+
+        // Filter functions
+        function applyFilters() {
+            const startDate = document.getElementById('startDate').value;
+            const endDate = document.getElementById('endDate').value;
+            const cloudCover = document.getElementById('cloudCover').value;
+            const subcounty = document.getElementById('subcounty').value;
+            
+            showNotification(`Applying filters: ${startDate} to ${endDate}, Cloud: ${cloudCover}%, Area: ${subcounty}`, 'info');
+            
+            // Update availability grid if analysis panel is open
+            if (analysisPanelOpen) {
+                generateAvailabilityGrid();
+                updateFilterSummary();
+            }
+            
+            // Simulate filter application
+            setTimeout(() => {
+                showNotification('Sentinel-2 filters applied successfully!', 'success');
+            }, 1500);
+        }
+
+        function exportCurrentView() {
+            showNotification('Exporting current map view...', 'info');
+            
+            setTimeout(() => {
+                showNotification('Map view exported successfully!', 'success');
+            }, 2000);
+        }
+
+        // Report Generator functions
+        function openReportGenerator() {
+            document.getElementById('reportModal').classList.remove('hidden');
+            document.getElementById('reportModal').classList.add('flex');
+            
+            // Initialize preview charts
+            setTimeout(initializePreviewCharts, 300);
+        }
+
+        function closeReportGenerator() {
+            document.getElementById('reportModal').classList.add('hidden');
+            document.getElementById('reportModal').classList.remove('flex');
+        }
+
+        function initializePreviewCharts() {
+            // Preview Chart 1 - Monthly NDVI Trend
+            const ctx1 = document.getElementById('previewChart1');
+            if (ctx1) {
+                new Chart(ctx1, {
+                    type: 'line',
+                    data: {
+                        labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+                        datasets: [{
+                            label: 'NDVI',
+                            data: [0.35, 0.42, 0.48, 0.52, 0.45, 0.38, 0.41, 0.44, 0.47, 0.49, 0.43, 0.39],
+                            borderColor: '#10b981',
+                            backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                            tension: 0.4,
+                            fill: true
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: { y: { beginAtZero: true, max: 1 } }
+                    }
+                });
+            }
+
+            // Preview Chart 2 - Change Classification
+            const ctx2 = document.getElementById('previewChart2');
+            if (ctx2) {
+                new Chart(ctx2, {
+                    type: 'bar',
+                    data: {
+                        labels: ['Sig. Decrease', 'Mod. Decrease', 'No Change', 'Mod. Increase', 'Sig. Increase'],
+                        datasets: [{
+                            data: [12, 18, 45, 20, 15],
+                            backgroundColor: ['#ef4444', '#f97316', '#6b7280', '#eab308', '#22c55e']
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: { y: { beginAtZero: true } }
+                    }
+                });
+            }
+        }
+
+        function generateReport() {
+            const reportParams = {
+                ndvi: document.getElementById('reportNDVI').checked,
+                ndwi: document.getElementById('reportNDWI').checked,
+                ndbi: document.getElementById('reportNDBI').checked,
+                evi: document.getElementById('reportEVI').checked,
+                subcounty: document.getElementById('reportSubcounty').value,
+                startDate: document.getElementById('reportStartDate').value,
+                endDate: document.getElementById('reportEndDate').value,
+                cloudCover: document.getElementById('reportCloudCover').value
+            };
+
+            showNotification('Generating comprehensive Sentinel-2 report...', 'info');
+            
+            setTimeout(() => {
+                closeReportGenerator();
+                showGeneratedReport(reportParams);
+            }, 2000);
+        }
+
+        function showGeneratedReport(params) {
+            const modal = document.getElementById('generatedReportModal');
+            const content = document.getElementById('reportContent');
+            
+            // Generate report content
+            content.innerHTML = generateReportHTML(params);
+            
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            
+            // Initialize report charts
+            setTimeout(initializeReportCharts, 300);
+        }
+
+        function generateReportHTML(params) {
+            const selectedIndices = [];
+            if (params.ndvi) selectedIndices.push('NDVI');
+            if (params.ndwi) selectedIndices.push('NDWI');
+            if (params.ndbi) selectedIndices.push('NDBI');
+            if (params.evi) selectedIndices.push('EVI');
+
+            return `
+                <div class="space-y-6">
+                    <!-- Report Header -->
+                    <div class="text-center border-b pb-6">
+                        <h2 class="text-3xl font-bold text-gray-900 mb-2">Sentinel-2 Analysis Report</h2>
+                        <p class="text-lg text-gray-600">${params.subcounty.charAt(0).toUpperCase() + params.subcounty.slice(1)} Subcounty</p>
+                        <p class="text-sm text-gray-500">Analysis Period: ${params.startDate} to ${params.endDate}</p>
+                        <p class="text-sm text-gray-500">Max Cloud Cover: ${params.cloudCover}% | Indices: ${selectedIndices.join(', ')}</p>
+                    </div>
+
+                    <!-- Summary Statistics -->
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                        <div class="bg-green-50 p-4 rounded-lg text-center">
+                            <div class="text-2xl font-bold text-green-600">0.52</div>
+                            <div class="text-sm text-gray-600">Avg NDVI</div>
+                        </div>
+                        <div class="bg-blue-50 p-4 rounded-lg text-center">
+                            <div class="text-2xl font-bold text-blue-600">0.38</div>
+                            <div class="text-sm text-gray-600">Avg NDWI</div>
+                        </div>
+                        <div class="bg-red-50 p-4 rounded-lg text-center">
+                            <div class="text-2xl font-bold text-red-600">15.2%</div>
+                            <div class="text-sm text-gray-600">Built-up Change</div>
+                        </div>
+                        <div class="bg-yellow-50 p-4 rounded-lg text-center">
+                            <div class="text-2xl font-bold text-yellow-600">87</div>
+                            <div class="text-sm text-gray-600">Images Analyzed</div>
+                        </div>
+                    </div>
+
+                    <!-- Charts Section -->
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <!-- Temporal Analysis -->
+                        <div class="bg-white border rounded-lg p-4">
+                            <h4 class="font-semibold text-gray-900 mb-4">📈 Temporal Analysis (${new Date(params.startDate).getFullYear()})</h4>
+                            <div class="chart-container">
+                                <canvas id="reportChart1"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Change Classification -->
+                        <div class="bg-white border rounded-lg p-4">
+                            <h4 class="font-semibold text-gray-900 mb-4">📊 Change Classification (5 Classes)</h4>
+                            <div class="chart-container">
+                                <canvas id="reportChart2"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Multi-Index Comparison -->
+                        <div class="bg-white border rounded-lg p-4">
+                            <h4 class="font-semibold text-gray-900 mb-4">🔄 Multi-Index Comparison</h4>
+                            <div class="chart-container">
+                                <canvas id="reportChart3"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Seasonal Patterns -->
+                        <div class="bg-white border rounded-lg p-4">
+                            <h4 class="font-semibold text-gray-900 mb-4">🌱 Seasonal Vegetation Patterns</h4>
+                            <div class="chart-container">
+                                <canvas id="reportChart4"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Analysis Summary -->
+                    <div class="bg-gray-50 p-6 rounded-lg">
+                        <h4 class="font-semibold text-gray-900 mb-4">📋 Analysis Summary</h4>
+                        <div class="space-y-3 text-sm text-gray-700">
+                            <p><strong>Vegetation Health:</strong> The NDVI analysis shows moderate vegetation health with seasonal variations. Peak vegetation observed in April-May (0.52 avg) with lowest values in January-February (0.35 avg).</p>
+                            <p><strong>Water Bodies:</strong> NDWI analysis indicates stable water presence with slight seasonal fluctuations. Average NDWI of 0.38 suggests adequate water resources in the study area.</p>
+                            <p><strong>Urban Development:</strong> Built-up area analysis shows a 15.2% increase in urban development over the analysis period, indicating significant urbanization pressure.</p>
+                            <p><strong>Change Detection:</strong> 5-class change analysis reveals 45% of the area experienced no significant change, while 35% showed vegetation improvement and 20% showed degradation.</p>
+                        </div>
+                    </div>
+
+                    <!-- Recommendations -->
+                    <div class="bg-blue-50 p-6 rounded-lg">
+                        <h4 class="font-semibold text-gray-900 mb-4">💡 Recommendations</h4>
+                        <ul class="space-y-2 text-sm text-gray-700">
+                            <li>• Monitor areas showing vegetation degradation for potential intervention</li>
+                            <li>• Implement green infrastructure in rapidly urbanizing zones</li>
+                            <li>• Establish regular monitoring schedule during dry seasons</li>
+                            <li>• Consider water conservation measures in low NDWI areas</li>
+                            <li>• Develop sustainable urban planning strategies for identified growth areas</li>
+                        </ul>
+                    </div>
+                </div>
+            `;
+        }
+
+        function initializeReportCharts() {
+            // Report Chart 1 - Temporal Analysis
+            const ctx1 = document.getElementById('reportChart1');
+            if (ctx1) {
+                new Chart(ctx1, {
+                    type: 'line',
+                    data: {
+                        labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+                        datasets: [
+                            {
+                                label: 'NDVI',
+                                data: [0.35, 0.42, 0.48, 0.52, 0.45, 0.38, 0.41, 0.44, 0.47, 0.49, 0.43, 0.39],
+                                borderColor: '#10b981',
+                                backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                                tension: 0.4
+                            },
+                            {
+                                label: 'NDWI',
+                                data: [0.28, 0.32, 0.38, 0.42, 0.35, 0.30, 0.33, 0.36, 0.39, 0.41, 0.35, 0.31],
+                                borderColor: '#3b82f6',
+                                backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                                tension: 0.4
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: { y: { beginAtZero: true, max: 1 } }
+                    }
+                });
+            }
+
+            // Report Chart 2 - Change Classification
+            const ctx2 = document.getElementById('reportChart2');
+            if (ctx2) {
+                new Chart(ctx2, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Significant Decrease', 'Moderate Decrease', 'No Change', 'Moderate Increase', 'Significant Increase'],
+                        datasets: [{
+                            data: [12, 18, 45, 20, 15],
+                            backgroundColor: ['#ef4444', '#f97316', '#6b7280', '#eab308', '#22c55e']
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { position: 'bottom' }
+                        }
+                    }
+                });
+            }
+
+            // Report Chart 3 - Multi-Index Comparison
+            const ctx3 = document.getElementById('reportChart3');
+            if (ctx3) {
+                new Chart(ctx3, {
+                    type: 'bar',
+                    data: {
+                        labels: ['Q1 2023', 'Q2 2023', 'Q3 2023', 'Q4 2023'],
+                        datasets: [
+                            {
+                                label: 'NDVI',
+                                data: [0.42, 0.48, 0.44, 0.41],
+                                backgroundColor: '#10b981'
+                            },
+                            {
+                                label: 'NDWI',
+                                data: [0.32, 0.38, 0.35, 0.33],
+                                backgroundColor: '#3b82f6'
+                            },
+                            {
+                                label: 'NDBI',
+                                data: [0.25, 0.28, 0.30, 0.32],
+                                backgroundColor: '#ef4444'
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: { y: { beginAtZero: true, max: 1 } }
+                    }
+                });
+            }
+
+            // Report Chart 4 - Seasonal Patterns
+            const ctx4 = document.getElementById('reportChart4');
+            if (ctx4) {
+                new Chart(ctx4, {
+                    type: 'radar',
+                    data: {
+                        labels: ['Dry Season', 'Long Rains', 'Cool Season', 'Short Rains'],
+                        datasets: [{
+                            label: 'Vegetation Health',
+                            data: [65, 85, 70, 75],
+                            borderColor: '#10b981',
+                            backgroundColor: 'rgba(16, 185, 129, 0.2)',
+                            pointBackgroundColor: '#10b981'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            r: { beginAtZero: true, max: 100 }
+                        }
+                    }
+                });
+            }
+        }
+
+        function closeGeneratedReport() {
+            document.getElementById('generatedReportModal').classList.add('hidden');
+            document.getElementById('generatedReportModal').classList.remove('flex');
+        }
+
+        function exportReport() {
+            showNotification('Exporting report as PDF...', 'info');
+            
+            setTimeout(() => {
+                showNotification('Report exported successfully!', 'success');
+            }, 2000);
+        }
+
+        // Notification system
+        function showNotification(message, type) {
+            const notification = document.createElement('div');
+            const bgColor = type === 'success' ? 'bg-green-500' : 
+                           type === 'error' ? 'bg-red-500' : 'bg-blue-500';
+            
+            notification.className = `fixed top-4 left-1/2 transform -translate-x-1/2 px-6 py-3 rounded-lg text-white z-50 ${bgColor} shadow-lg`;
+            notification.textContent = message;
+            
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                notification.remove();
+            }, 3000);
+        }
+
+        // Event listeners
+        document.addEventListener('click', function(event) {
+            const layersPanel = document.getElementById('layersPanel');
+            const layersButton = event.target.closest('button[onclick="toggleLayersPanel()"]');
+            const analysisPanel = document.getElementById('analysisPanel');
+            const analysisButton = event.target.closest('button[onclick="toggleAnalysisPanel()"]');
+            
+            if (layersPanelOpen && !layersPanel.contains(event.target) && !layersButton) {
+                toggleLayersPanel();
+            }
+            
+            if (analysisPanelOpen && !analysisPanel.contains(event.target) && !analysisButton) {
+                toggleAnalysisPanel();
+            }
+        });
+
+        // Add event listeners for filter changes
+        document.addEventListener('DOMContentLoaded', function() {
+            // Timeframe filter
+            const timeframeFilter = document.getElementById('timeframeFilter');
+            if (timeframeFilter) {
+                timeframeFilter.addEventListener('change', handleTimeframeChange);
+            }
+            
+            // Mission filter
+            const missionFilter = document.getElementById('missionFilter');
+            if (missionFilter) {
+                missionFilter.addEventListener('change', function() {
+                    if (analysisPanelOpen) {
+                        generateAvailabilityGrid();
+                        updateFilterSummary();
+                    }
+                });
+            }
+            
+            // Initialize cloud buttons
+            updateCloudButtons(50);
+        });
+
+        document.addEventListener('keydown', function(event) {
+            if (event.key === 'Escape') {
+                if (layersPanelOpen) toggleLayersPanel();
+                if (analysisPanelOpen) toggleAnalysisPanel();
+                
+                const reportModal = document.getElementById('reportModal');
+                const generatedReportModal = document.getElementById('generatedReportModal');
+                
+                if (!reportModal.classList.contains('hidden')) {
+                    closeReportGenerator();
+                }
+                if (!generatedReportModal.classList.contains('hidden')) {
+                    closeGeneratedReport();
+                }
+            }
+        });
+
+        // Initialize application
+        document.addEventListener('DOMContentLoaded', function() {
+            // Set default date range
+            const today = new Date();
+            const startOfYear = new Date(today.getFullYear(), 0, 1);
+            
+            document.getElementById('startDate').value = startOfYear.toISOString().split('T')[0];
+            document.getElementById('endDate').value = today.toISOString().split('T')[0];
+            
+            document.getElementById('reportStartDate').value = startOfYear.toISOString().split('T')[0];
+            document.getElementById('reportEndDate').value = today.toISOString().split('T')[0];
+            
+            setTimeout(() => {
+                showNotification('Welcome to GeoVision Pro! Launch the dashboard to access Sentinel-2 analytics.', 'info');
+            }, 1000);
+        });
+    </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9943430915928a6b',t:'MTc2MTQxMTU0MC4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
